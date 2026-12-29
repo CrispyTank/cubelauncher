@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
     private VersionAdapter versionAdapter;
     private List<Manifest.Entry> shown = new ArrayList<Manifest.Entry>();
     private Manifest.Entry selected;
+    /** 界面用清单：远端全量 + 本地派生版本（WE / Fabric），由 api.manifestForUi 生成。 */
+    private Manifest uiManifest;
 
     private EditText modQuery;
     private EditText modGameVersion;
@@ -95,6 +97,7 @@ public class MainActivity extends Activity {
     private EditText userField;
     private EditText threadField;
     private EditText memField;
+    private TextView jreStatus;
 
     private LinearLayout versionPanel;
     private LinearLayout modPanel;
@@ -125,37 +128,71 @@ public class MainActivity extends Activity {
 
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        root.setOrientation(LinearLayout.HORIZONTAL);   // 横屏：左侧竖排导航 + 右侧内容
         root.setBackgroundColor(BG);
-        root.addView(buildHeader());
 
-        LinearLayout tabBar = new LinearLayout(this);
-        tabBar.setOrientation(LinearLayout.HORIZONTAL);
-        tabBar.setBackgroundColor(0xFF232529);
-        tabVersion = tabButton("版本");
-        tabMod = tabButton("模组");
-        tabSettings = tabButton("设置");
-        tabBar.addView(tabVersion, weight(1));
-        tabBar.addView(tabMod, weight(1));
-        tabBar.addView(tabSettings, weight(1));
-        root.addView(tabBar);
+        root.addView(buildRail());
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.addView(buildHeader());
 
         versionPanel = buildVersionPanel();
         modPanel = buildModPanel();
         settingsPanel = buildSettingsPanel();
 
-        FrameLayout content = new FrameLayout(this);
-        content.addView(versionPanel, fill());
-        content.addView(modPanel, fill());
-        content.addView(settingsPanel, fill());
-        root.addView(content, weightV(1));
-
-        root.addView(buildFooter());
+        FrameLayout stack = new FrameLayout(this);
+        stack.addView(versionPanel, fill());
+        stack.addView(modPanel, fill());
+        stack.addView(settingsPanel, fill());
+        content.addView(stack, weightV(1));
+        content.addView(buildFooter());
+        root.addView(content, weight(1));
         setContentView(root);
 
         tabVersion.setOnClickListener(v -> switchTab(0));
         tabMod.setOnClickListener(v -> switchTab(1));
         tabSettings.setOnClickListener(v -> switchTab(2));
+    }
+
+    /** 左侧竖排导航（横屏用），模仿 FCL 的侧栏 + 中间列表 + 右侧详情三段式。 */
+    private View buildRail() {
+        LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setBackgroundColor(0xFF1F2124);
+        rail.setPadding(dp(6), dp(10), dp(6), dp(10));
+        rail.setLayoutParams(new LinearLayout.LayoutParams(dp(76), ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView logo = tv("Cube", 15, ACCENT, true);
+        logo.setGravity(Gravity.CENTER);
+        rail.addView(logo);
+        TextView logoS = tv("Launcher", 9, MUTED, false);
+        logoS.setGravity(Gravity.CENTER);
+        rail.addView(logoS);
+        rail.addView(new View(this), new LinearLayout.LayoutParams(1, dp(14)));
+
+        tabVersion = railButton("版本");
+        tabMod = railButton("模组");
+        tabSettings = railButton("设置");
+        rail.addView(tabVersion);
+        rail.addView(tabMod);
+        rail.addView(tabSettings);
+        rail.addView(new View(this), weightV(1));
+        return rail;
+    }
+
+    private Button railButton(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(13);
+        b.setAllCaps(false);
+        b.setTextColor(MUTED);
+        b.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        p.setMargins(0, dp(4), 0, 0);
+        b.setLayoutParams(p);
+        return b;
     }
 
     private View buildHeader() {
@@ -213,8 +250,11 @@ public class MainActivity extends Activity {
 
     private LinearLayout buildVersionPanel() {
         LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(12), dp(10), dp(12), dp(6));
+        panel.setOrientation(LinearLayout.HORIZONTAL);   // 横屏三段式：中间列表 + 右侧详情
+        panel.setPadding(dp(12), dp(10), dp(12), dp(8));
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -248,11 +288,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(104), dp(40));
         tp.setMargins(dp(8), 0, 0, 0);
         row.addView(typeSpinner, tp);
-        panel.addView(row);
+        left.addView(row);
 
         versionCount = tv("正在加载版本清单…", 11, MUTED, false);
         versionCount.setPadding(0, dp(6), 0, dp(4));
-        panel.addView(versionCount);
+        left.addView(versionCount);
 
         versionList = new ListView(this);
         versionList.setDividerHeight(1);
@@ -265,7 +305,10 @@ public class MainActivity extends Activity {
                 showVersionDetail(selected);
             }
         });
-        panel.addView(versionList, weightV(1));
+        left.addView(versionList, weightV(1));
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.25f);
+        panel.addView(left, lp);
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -277,21 +320,38 @@ public class MainActivity extends Activity {
         card.addView(detailTitle);
         card.addView(detailMeta);
 
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
         Button install = btn("下载并安装", true);
         install.setOnClickListener(v -> installSelected());
         Button export = btn("导出启动参数", false);
         export.setOnClickListener(v -> exportLaunch());
-        Button fabric = btn("Fabric", false);
+        Button fabric = btn("安装 Fabric", false);
         fabric.setOnClickListener(v -> installFabric());
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.addView(install, weight(1));
         LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(0, dp(42), 1);
         m.setMargins(dp(6), 0, dp(6), 0);
         actions.addView(export, m);
         actions.addView(fabric, weight(1));
         card.addView(actions);
-        panel.addView(card);
+
+        Button play = btn("启动游戏", true);
+        play.setOnClickListener(v -> tryLaunch());
+        Button we = btn("安装 WE Loader", false);
+        we.setOnClickListener(v -> installWeLoader());
+        LinearLayout actions2 = new LinearLayout(this);
+        actions2.setOrientation(LinearLayout.HORIZONTAL);
+        actions2.setPadding(0, dp(8), 0, 0);
+        actions2.addView(play, weight(1));
+        LinearLayout.LayoutParams m2 = new LinearLayout.LayoutParams(0, dp(42), 1);
+        m2.setMargins(dp(6), 0, 0, 0);
+        actions2.addView(we, m2);
+        card.addView(actions2);
+        card.addView(new View(this), weightV(1));
+
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        rp.setMargins(dp(10), 0, 0, 0);
+        panel.addView(card, rp);
         return panel;
     }
 
@@ -425,6 +485,14 @@ public class MainActivity extends Activity {
         sp.setMargins(0, dp(12), 0, dp(8));
         panel.addView(save, sp);
 
+        panel.addView(tv("Java 运行时（手机端自动下载）", 12, MUTED, false));
+        jreStatus = tv(AndroidJre.status(new File(api.settings.gameDir)), 11, MUTED, false);
+        jreStatus.setPadding(0, dp(2), 0, dp(6));
+        panel.addView(jreStatus);
+        Button jre = btn("下载 / 检查 Java " + AndroidJre.VERSION + " 运行时", false);
+        jre.setOnClickListener(v -> installJre());
+        panel.addView(jre);
+
         Button copyDir = btn("复制游戏目录路径", false);
         copyDir.setOnClickListener(v -> copy(api.settings.gameDir));
         panel.addView(copyDir);
@@ -472,6 +540,9 @@ public class MainActivity extends Activity {
         modPanel.setVisibility(index == 1 ? View.VISIBLE : View.GONE);
         settingsPanel.setVisibility(index == 2 ? View.VISIBLE : View.GONE);
         tabVersion.setTextColor(index == 0 ? ACCENT : MUTED);
+        tabVersion.setBackgroundColor(index == 0 ? 0xFF2B2D31 : android.graphics.Color.TRANSPARENT);
+        tabMod.setBackgroundColor(index == 1 ? 0xFF2B2D31 : android.graphics.Color.TRANSPARENT);
+        tabSettings.setBackgroundColor(index == 2 ? 0xFF2B2D31 : android.graphics.Color.TRANSPARENT);
         tabMod.setTextColor(index == 1 ? ACCENT : MUTED);
         tabSettings.setTextColor(index == 2 ? ACCENT : MUTED);
     }
@@ -482,8 +553,9 @@ public class MainActivity extends Activity {
 
     private void refreshManifest(boolean force) {
         run("加载版本清单", l -> {
-            Manifest m = api.manifest(force, l);
+            Manifest m = api.manifestForUi(force, l);
             ui.post(() -> {
+                uiManifest = m;
                 versionAdapter.setAll(m.versions);
                 applyFilter();
                 versionCount.setText("共 " + m.versions.size() + " 个版本 · 最新正式版 " + m.latestRelease
@@ -494,7 +566,8 @@ public class MainActivity extends Activity {
     }
 
     private void applyFilter() {
-        if (api.manifest() == null) return;
+        Manifest src = uiManifest != null ? uiManifest : api.manifest();
+        if (src == null) return;
         String type = "all";
         switch (typeSpinner.getSelectedItemPosition()) {
             case 1: type = "release"; break;
@@ -505,11 +578,16 @@ public class MainActivity extends Activity {
         List<Manifest.Entry> filtered;
         if ("old".equals(type)) {
             filtered = new ArrayList<Manifest.Entry>();
-            for (Manifest.Entry e : api.manifest().filter(search.getText().toString(), "all")) {
+            for (Manifest.Entry e : src.filter(search.getText().toString(), "all")) {
                 if (e.type.startsWith("old")) filtered.add(e);
             }
+        } else if ("all".equals(type) || "release".equals(type)) {
+            filtered = src.filter(search.getText().toString(), "all");
+            if ("release".equals(type)) {
+                filtered.removeIf(e -> !"release".equals(e.type) && !e.isLocal());
+            }
         } else {
-            filtered = api.manifest().filter(search.getText().toString(), type);
+            filtered = src.filter(search.getText().toString(), type);
         }
         shown = filtered;
         versionAdapter.notifyDataSetChanged();
@@ -569,6 +647,24 @@ public class MainActivity extends Activity {
                     .show());
             return "已导出启动参数：" + id;
         });
+    }
+
+    private void installWeLoader() {
+        new AlertDialog.Builder(this)
+                .setTitle("安装 WE Loader")
+                .setMessage("将下载 WE Loader " + com.cubelauncher.core.WeLoader.VERSION
+                        + " 官方分发包（约 3.2 MB），解压到游戏目录的 versions/ 与 libraries/，"
+                        + "并补齐它继承的 1.20.1 依赖。\n\n继续？")
+                .setPositiveButton("安装", (d, w) -> run("安装 WE Loader", l -> {
+                    String id = api.installWeLoader(l);
+                    ui.post(() -> {
+                        refreshManifest(true);
+                        toast("WE Loader 已安装：" + id + "，列表已置顶");
+                    });
+                    return "WE Loader 就绪：" + id;
+                }))
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void installFabric() {
@@ -686,6 +782,53 @@ public class MainActivity extends Activity {
 
     interface Body {
         String run(ProgressListener listener) throws Exception;
+    }
+
+    /** 下载并解压 Pojav 的 Android JRE 17（arm64 / arm / x86 / x86_64 自动选择）。 */
+    private void installJre() {
+        final File gameDir = new File(api.settings.gameDir);
+        run("Java " + AndroidJre.VERSION + " 运行时", l -> {
+            File java = AndroidJre.install(gameDir, l);
+            ui.post(() -> {
+                if (jreStatus != null) jreStatus.setText(AndroidJre.status(gameDir));
+                toast("Java 运行时就绪：" + java.getName());
+            });
+            return "Java 运行时：" + java.getAbsolutePath();
+        });
+    }
+
+    /** 启动：先检查 Java 运行时；手机端图形层（PojavLib/GL4ES）未随本应用分发，因此这里给出可直接执行的启动参数。 */
+    private void tryLaunch() {
+        if (selected == null) {
+            toast("请先选择一个版本");
+            return;
+        }
+        final String id = selected.id;
+        final File gameDir = new File(api.settings.gameDir);
+        File java = AndroidJre.javaExecutable(gameDir);
+        if (java == null) {
+            new AlertDialog.Builder(this)
+                    .setTitle("还没有 Java 运行时")
+                    .setMessage("手机端启动需要 Java 运行时，可自动下载 " + AndroidJre.abi()
+                            + " 版 Java " + AndroidJre.VERSION + "（约 30 MB）。现在下载？")
+                    .setPositiveButton("下载", (d, w) -> installJre())
+                    .setNegativeButton("取消", null)
+                    .show();
+            return;
+        }
+        run("生成启动命令 " + id, l -> {
+            Launch.Plan p = api.plan(id, 1280, 720, l);
+            final String cmd = p.preview();
+            ui.post(() -> new AlertDialog.Builder(this)
+                    .setTitle("启动命令：" + id)
+                    .setMessage(cmd + "\n\n说明：手机端图形层（LWJGL 替换 / GL4ES / PojavLib 原生库）"
+                            + "没有随本应用分发，因此命令需要在具备该环境的运行器里执行；"
+                            + "版本文件、库、资源与 mods 都已按标准 .minecraft 结构准备好。")
+                    .setPositiveButton("复制命令", (d, w) -> copy(cmd))
+                    .setNegativeButton("关闭", null)
+                    .show());
+            return "已生成启动命令（" + id + "）";
+        });
     }
 
     private void run(String name, Body body) {

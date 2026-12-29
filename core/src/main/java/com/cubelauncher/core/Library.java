@@ -10,6 +10,8 @@ public final class Library {
     public final String name;
     public final String path;
     public final String url;
+    /** 版本清单没给下载地址：只认本地已存在的文件（WE Loader 这类「启动器分发包」就是这样）。 */
+    public final boolean localOnly;
     public final String sha1;
     public final long size;
     public final List<Object> rules;
@@ -17,11 +19,12 @@ public final class Library {
     public final List<String> extractExclude;
     public final Map<String, Object> classifiers;
 
-    private Library(String name, String path, String url, String sha1, long size, List<Object> rules,
+    private Library(String name, String path, String url, boolean localOnly, String sha1, long size, List<Object> rules,
                     Map<String, Object> natives, List<String> extractExclude, Map<String, Object> classifiers) {
         this.name = name;
         this.path = path;
         this.url = url;
+        this.localOnly = localOnly;
         this.sha1 = sha1;
         this.size = size;
         this.rules = rules;
@@ -40,13 +43,14 @@ public final class Library {
         String path = Json.str(artifact, "path");
         if (path == null || path.isEmpty()) path = mavenPath(name);
         String url = Json.str(artifact, "url");
-        if (url == null || url.isEmpty()) url = "https://libraries.minecraft.net/" + path;
+        boolean localOnly = url == null || url.isEmpty();
+        if (localOnly) url = "";   // 不编造下载地址，免得去 libraries.minecraft.net 撞 404
 
         List<String> excludes = new ArrayList<String>();
         Map<String, Object> extract = Json.obj(m.get("extract"));
         for (Object e : Json.arr(extract.get("exclude"))) excludes.add(String.valueOf(e));
 
-        return new Library(name, path, url, Json.str(artifact, "sha1"), Json.num(artifact, "size", -1),
+        return new Library(name, path, url, localOnly, Json.str(artifact, "sha1"), Json.num(artifact, "size", -1),
                 Json.arr(m.get("rules")), Json.obj(m.get("natives")), excludes, classifiers);
     }
 

@@ -13,7 +13,7 @@ import java.util.Map;
 public final class Launch {
 
     public static final String BRAND = "CubeLauncher";
-    public static final String VERSION = "1.1.1";
+    public static final String VERSION = "1.2.0";
 
     public static final class Plan {
         public final List<String> command;
@@ -117,6 +117,9 @@ public final class Launch {
         subst.put("classpath", cpString.toString());
         subst.put("classpath_separator", String.valueOf(File.pathSeparatorChar));
         subst.put("library_directory", paths.librariesDir().getAbsolutePath());
+        // WE Loader 的版本清单沿用 HMCL 约定：${libraries_directory} / ${pure_directory}
+        subst.put("libraries_directory", paths.librariesDir().getAbsolutePath());
+        subst.put("pure_directory", paths.root.getAbsolutePath());
         subst.put("resolution_width", String.valueOf(width));
         subst.put("resolution_height", String.valueOf(height));
         subst.put("user_properties", "{}");

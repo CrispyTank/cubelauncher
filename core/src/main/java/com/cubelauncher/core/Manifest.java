@@ -130,6 +130,26 @@ public final class Manifest {
         }
     }
 
+    /** 本地派生版本（WE-Loader-* / fabric-loader-* / 其他手动放置）的清单条目。 */
+    public static Entry localEntry(String id) {
+        String type = "local";
+        if (id != null && id.startsWith("WE-Loader-")) type = "we";
+        else if (id != null && id.startsWith("fabric-loader-")) type = "fabric";
+        return new Entry(id, type, "", "", "", "", 0);
+    }
+
+    /** 把本地版本放到列表最前面，方便直接选中启动；远端清单里已有的同 id 以远端为准。 */
+    public static Manifest mergeLocal(Manifest base, java.util.List<Entry> locals) {
+        if (base == null) return null;
+        if (locals == null || locals.isEmpty()) return base;
+        List<Entry> all = new ArrayList<Entry>();
+        for (Entry e : locals) {
+            if (base.find(e.id) == null) all.add(e);
+        }
+        all.addAll(base.versions);
+        return new Manifest(base.latestRelease, base.latestSnapshot, all, base.sourceUrl, base.fromCache);
+    }
+
     private static String readText(File f) throws IOException {
         FileInputStream in = new FileInputStream(f);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -165,7 +185,15 @@ public final class Manifest {
             if ("snapshot".equals(type)) return "快照";
             if ("old_beta".equals(type)) return "远古 Beta";
             if ("old_alpha".equals(type)) return "远古 Alpha";
+            if ("we".equals(type)) return "WE 加载器";
+            if ("fabric".equals(type)) return "Fabric 加载器";
+            if ("local".equals(type)) return "本地版本";
             return type;
+        }
+
+        /** 是否为仅存在于本地 versions/ 的派生版本（WE / Fabric / 其他）。 */
+        public boolean isLocal() {
+            return "we".equals(type) || "fabric".equals(type) || "local".equals(type);
         }
 
         @Override

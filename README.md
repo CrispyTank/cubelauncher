@@ -1,4 +1,4 @@
-# CubeLauncher · 积木启动器 1.1.1
+# CubeLauncher · 积木启动器 1.2.0
 
 一个**桌面 + 手机双端**的 Minecraft 启动器：全量版本清单、多镜像下载、Fabric 安装、Modrinth 模组下载与详情页（图标 / 画廊 / 指定版本 / 微软翻译汉化）、一键启动。
 
@@ -11,7 +11,35 @@
 到 [Releases](../../releases) 取 1.1.1 的构建产物：
 
 | 文件 | 平台 | 说明 |
-| --- | --- | --- |
+| ---
+## 1.2.0 · WE Loader 集成、手机版横屏与 FCL 式布局
+
+**WE Loader（同组织 CrispyTank/we_loader 的自研模组加载器）**
+
+- 版本页新增「安装 WE Loader」：下载官方 `WE-Loader-2.5.0-dist.zip`（约 3.2 MB），只解压其中的 `versions/` 与 `libraries/`，其余（LICENSE / wiki / 示例源码）忽略。
+- 解压后按分发包里的版本清单核对加载器 jar 的 SHA-1（`7f629ceb…49e03`），不一致直接报错，不带病启动。
+- 派生版本 `WE-Loader-2.5.0`（`inheritsFrom=1.20.1`）会自动补齐 1.20.1 的库与资源，然后出现在版本列表最上面，选中即可启动；启动命令里带 `-javaagent:libraries/io/weloader/we-loader/2.5.0/we-loader-2.5.0.jar=…/mods`（Java Agent 形态注入），并支持 HMCL 风格的 `${libraries_directory}` / `${pure_directory}` 占位符。
+- 已实测：`plan WE-Loader-2.5.0` 生成的命令行包含该 jar、`-javaagent` 指向 `mods/`、主类为 `net.minecraft.client.main.Main`、classpath 里有 `versions/1.20.1/1.20.1.jar`。
+- 命令行：`Cli we`（安装）、`Cli we list`（查看已装版本与随包示例模组）。
+- 兼容处理：版本清单里「有 path / sha1 但没有 url」的库按**本地库**处理，缺文件时报「缺少本地库」而不是去 libraries.minecraft.net 撞 404。
+
+**手机版：横屏 + FCL 式三栏**
+
+- 锁定横屏（`sensorLandscape`），左侧竖排导航（版本 / 模组 / 设置），中间版本列表，右侧版本详情与操作按钮，底部状态条与日志——和 FCL 桌面式的分区一致，不再是一列竖着滚。
+- 底部按钮改为「启动游戏 / 安装 WE Loader」，与原「下载并安装 / 导出参数 / 安装 Fabric」分成两排。
+
+**手机版：Java 运行时自动下载**
+
+- 设置页与启动流程里新增「下载 / 检查 Java 17 运行时」，按设备 ABI（arm64-v8a / armeabi-v7a / x86_64 / x86）自动选包，从 PojavLauncher 的 android-openjdk-build-multiarch 下载，解压到 `<游戏目录>/runtime/jre17/`，并给 `bin/*` 与 `*.so` 设置可执行位。
+- 解压用 commons-compress + xz，带路径穿越校验；已在本机用真实的 `jre17-arm64-20220817-release.tar.xz` 验证：252 个文件、`bin/java` 存在且可执行。
+- 运行时是运行期下载，不随 APK 分发（GPLv2 + Classpath Exception），归属见 `THIRD_PARTY_NOTICES.md`。
+
+**手机版还没做到的（说清楚，不糊弄）**
+
+- 真正把游戏画面渲染到手机上，需要 LWJGL 替换层 + GL4ES/VirGL + PojavLib 一类原生库（PojavLauncher / FCL 的核心工作量）。本 APK 目前**不带**这些 .so，所以「启动游戏」会先检查 Java，再生成可直接执行的启动命令并提示这一点；版本文件、库、资源、mods 都已按标准 `.minecraft` 结构准备好，接上图形层即可运行。
+- 这是下一步的主线，不是一句「已支持手机启动」能糊过去的。
+
+ | --- | --- |
 | `CubeLauncher-1.1.1-windows-x64-portable.zip` | Windows x64 | 解压即用，自带 Java 17 运行时 |
 | `CubeLauncher.exe` | Windows x64 | 单文件 exe，需要系统 Java 17+ |
 | `CubeLauncher-1.1.1-linux-x64.run` | Linux x64 | 单文件自解压包，自带运行时 |

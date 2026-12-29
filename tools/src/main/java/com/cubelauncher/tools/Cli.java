@@ -91,6 +91,20 @@ public final class Cli {
             System.out.println("库数量：" + meta.libraries.size() + "，game 参数 " + meta.gameArgs.size()
                     + "，jvm 参数 " + meta.jvmArgs.size());
             System.out.println("客户端 jar：" + meta.clientJar(api.paths()));
+        } else if ("we".equals(cmd)) {
+            if (args.length > 1 && "list".equals(args[1])) {
+                String id = api.weLoaderId();
+                if (id == null) {
+                    System.out.println("未安装 WE Loader（命令 `we` 可一键安装 " + com.cubelauncher.core.WeLoader.VERSION + "）");
+                } else {
+                    System.out.println("已安装：" + id + "，目录 " + api.paths().versionDir(id));
+                    System.out.println("示例模组：" + com.cubelauncher.core.WeLoader.exampleMods(api.paths(), id));
+                }
+            } else {
+                String id = api.installWeLoader(listener);
+                System.out.println("已安装 WE Loader 派生版本：" + id);
+                System.out.println("启动方式：launch " + id + "  （注入参数 -javaagent:...we-loader-*.jar=.../mods）");
+            }
         } else if ("fabric".equals(cmd)) {
             String gv = args[1];
             if (args.length > 2) {
@@ -175,7 +189,7 @@ public final class Cli {
     }
 
     private static void usage() {
-        System.out.println("用法：cli <mirrors|list|meta|install|plan|launch|java|mods|project|modversions|translate|installmod> ...");
+        System.out.println("用法：cli <mirrors|list|meta|install|plan|launch|we|fabric|java|mods|project|modversions|translate|installmod> ...");
     }
 
     /** 控制台进度：文件级进度打点 + 整体百分比，不刷屏。 */

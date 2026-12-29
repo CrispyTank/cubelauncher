@@ -96,6 +96,51 @@ public final class LauncherApi {
         return Launch.start(plan);
     }
 
+    // ------------------------------------------------------------------
+    // WE Loader（CrispyTank/we_loader）
+    // ------------------------------------------------------------------
+
+    /** 已安装的 WE Loader 版本 id，未安装返回 null。 */
+    public String weLoaderId() {
+        return WeLoader.installedId(paths());
+    }
+
+    /** 下载官方分发包 → 解压 versions/ 与 libraries/ → 校验 jar → 走同一安装流水线补齐父版本依赖。 */
+    public String installWeLoader(ProgressListener listener) throws IOException {
+        File zip = WeLoader.download(paths(), listener);
+        return installWeLoaderZip(zip, listener);
+    }
+
+    /** 用本地已有的分发包安装（离线 / 自测 / 自定义镜像）。 */
+    public String installWeLoaderZip(File zip, ProgressListener listener) throws IOException {
+        String id = WeLoader.install(zip, paths(), listener);
+        Installer.Result r = install(id, listener);
+        if (!r.ok) {
+            throw new IOException("WE Loader 已解压到 " + id + "，但依赖安装有 "
+                    + r.failures.size() + " 项失败：" + r.failures.get(0));
+        }
+        if (listener != null) {
+            listener.onLog("WE Loader 就绪：" + id + "（示例模组 " + WeLoader.exampleMods(paths(), id).size() + " 个）");
+        }
+        return id;
+    }
+
+    /** 本机 versions/ 里存在、但远端清单没有的派生版本（WE / Fabric / 手动放置）。 */
+    public List<Manifest.Entry> localVersionEntries(Manifest base) {
+        List<Manifest.Entry> out = new java.util.ArrayList<Manifest.Entry>();
+        for (String id : installedVersions()) {
+            if (base != null && base.find(id) != null) continue;
+            out.add(Manifest.localEntry(id));
+        }
+        return out;
+    }
+
+    /** 给界面用的清单：远端全量 + 本地派生版本（本地置顶）。 */
+    public Manifest manifestForUi(boolean force, ProgressListener listener) throws IOException {
+        Manifest m = manifest(force, listener);
+        return Manifest.mergeLocal(m, localVersionEntries(m));
+    }
+
     public List<FabricInstaller.Loader> fabricLoaders(String gameVersion) throws IOException {
         return FabricInstaller.listLoaders(mirror(), gameVersion);
     }

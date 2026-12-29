@@ -119,8 +119,20 @@ public final class Installer {
             if (!lib.allowed(rules)) continue;
             Library.Artifact a = lib.artifact();
             if (a != null && a.path != null) {
-                first.add(new DownloadTask("库 " + lib.name, a.url, new File(paths.librariesDir(), a.path),
-                        a.sha1, a.size));
+                File dest = new File(paths.librariesDir(), a.path);
+                if (lib.localOnly) {
+                    // 本地专用库（如 WE Loader 的 -javaagent jar）：不下载，只校验本地文件
+                    if (!dest.isFile()) {
+                        result.failures.add("缺少本地库 " + lib.name + "（" + a.path + "）");
+                        listener.onFileFailed(lib.name, "版本清单未提供下载地址，且本地文件不存在");
+                    } else if (a.sha1 != null && !a.sha1.isEmpty()
+                            && !a.sha1.equalsIgnoreCase(Http.sha1Of(dest))) {
+                        result.failures.add("本地库校验失败 " + lib.name);
+                        listener.onFileFailed(lib.name, "SHA-1 与版本清单不一致");
+                    }
+                } else {
+                    first.add(new DownloadTask("库 " + lib.name, a.url, dest, a.sha1, a.size));
+                }
             }
             Library.Artifact n = lib.nativeArtifact(rules.osName, rules.osArch);
             if (n != null) {

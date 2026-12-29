@@ -35,6 +35,13 @@ CubeLauncher 1.1.0
 
 - 用户下载的模组、整合包、资源包，其许可证由各自作者规定，本项目不做二次分发。
 - 用户下载的 JRE 受 GPLv2+CE 约束，保存在游戏目录 `runtime/` 下，可自行替换或删除。
+- 1.2.0 起手机端的 Java 运行时来自 **PojavLauncherTeam/android-openjdk-build-multiarch**（GPLv2 + Classpath Exception），按设备 ABI 在运行时下载，不随 APK 分发；下载地址写在 `AndroidJre.java` 里，可自行替换。
+
+## WE Loader（运行期下载，不随包分发）
+
+- WE Loader 由 CrispyTank/we_loader 发布，自有代码 MIT；其中 vendored 的 Weave 框架使用 Weave Custom License（LicenseRef-Weave-Custom，仓库 <https://github.com/CrispyTank/weave>）。
+- CubeLauncher 只在用户点击「安装 WE Loader」时下载官方 `WE-Loader-2.5.0-dist.zip`，解压到用户自己的游戏目录，并校验分发包声明的 jar SHA-1；本仓库不包含、不派生其源码。
+- 分发包自带的 LICENSE / LICENSES / THIRD_PARTY_NOTICES 会随解压保留在游戏目录，义务由该分发包自身承担。
 - 本项目提供的 `minecraft-versions.csv` 仅包含版本号、类型、时间与官方详情链接等元数据，不含游戏内容。
 
 ## 5. 图标

@@ -81,6 +81,8 @@ public final class MainFrame extends JFrame {
     private JTextField searchField;
     private final List<JButton> typeChips = new ArrayList<JButton>();
     private String typeValue = "all";
+    /** 界面用清单：远端全量 + 本地派生版本（WE / Fabric / 手动放置），由 api.manifestForUi 生成。 */
+    private Manifest uiManifest;
     private JComboBox<String> mirrorCombo;
     private JLabel versionCount;
     private JLabel detailTitle;
@@ -89,6 +91,7 @@ public final class MainFrame extends JFrame {
     private JButton installBtn;
     private JButton launchBtn;
     private JButton fabricBtn;
+    private JButton weBtn;
     private Manifest.Entry selected;
 
     // 模组页
@@ -309,10 +312,14 @@ public final class MainFrame extends JFrame {
         actions.setOpaque(false);
         fabricBtn = Theme.secondary("安装 Fabric");
         fabricBtn.addActionListener(e -> installFabric());
+        weBtn = Theme.secondary("安装 WE Loader");
+        weBtn.setToolTipText("安装同组织自研模组加载器 WE Loader（Java Agent 形态，基于 1.20.1）");
+        weBtn.addActionListener(e -> installWeLoader());
         launchBtn = Theme.secondary("启动游戏");
         launchBtn.addActionListener(e -> launchSelected());
         installBtn = Theme.primary("下载并安装");
         installBtn.addActionListener(e -> installSelected());
+        actions.add(weBtn);
         actions.add(fabricBtn);
         actions.add(launchBtn);
         actions.add(installBtn);
@@ -674,8 +681,9 @@ public final class MainFrame extends JFrame {
 
     private void refreshManifest(boolean force) {
         runTask("获取版本清单", listener -> {
-            Manifest m = api.manifest(force, listener);
+            Manifest m = api.manifestForUi(force, listener);
             SwingUtilities.invokeLater(() -> {
+                uiManifest = m;
                 versionModel.setAll(m.versions);
                 applyFilter();
                 versionCount.setText("共 " + m.versions.size() + " 个版本 · 最新正式版 " + m.latestRelease
@@ -687,16 +695,23 @@ public final class MainFrame extends JFrame {
     }
 
     private void applyFilter() {
-        if (api.manifest() == null) return;
+        Manifest src = uiManifest != null ? uiManifest : api.manifest();
+        if (src == null) return;
         String type = typeValue;
         List<Manifest.Entry> filtered;
         if ("old".equals(type)) {
             filtered = new ArrayList<Manifest.Entry>();
-            for (Manifest.Entry e : api.manifest().filter(searchField.getText(), "all")) {
+            for (Manifest.Entry e : src.filter(searchField.getText(), "all")) {
                 if (e.type.startsWith("old")) filtered.add(e);
             }
+        } else if ("all".equals(type) || "release".equals(type)) {
+            // 本地派生版本（WE / Fabric）归到「全部 / 正式版」里，便于直接选中启动
+            filtered = src.filter(searchField.getText(), "all");
+            if ("release".equals(type)) {
+                filtered.removeIf(e -> !"release".equals(e.type) && !e.isLocal());
+            }
         } else {
-            filtered = api.manifest().filter(searchField.getText(), type);
+            filtered = src.filter(searchField.getText(), type);
         }
         versionModel.setRows(filtered);
     }
@@ -748,6 +763,26 @@ public final class MainFrame extends JFrame {
             Process p = Launch.startStreaming(plan, null);
             int exit = p.waitFor();
             return "游戏进程已退出，退出码 " + exit;
+        });
+    }
+
+    private void installWeLoader() {
+        int go = JOptionPane.showConfirmDialog(this,
+                "WE Loader " + com.cubelauncher.core.WeLoader.VERSION + " 会下载官方分发包（约 3.2 MB），\n"
+                        + "解压到游戏目录的 versions/ 与 libraries/，并补齐它继承的 1.20.1 依赖。\n\n继续安装？",
+                "安装 WE Loader", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (go != JOptionPane.OK_OPTION) return;
+        runTask("安装 WE Loader " + com.cubelauncher.core.WeLoader.VERSION, listener -> {
+            String id = api.installWeLoader(listener);
+            SwingUtilities.invokeLater(() -> {
+                log("WE Loader 已安装：" + id + "（版本列表已置顶，可直接启动）");
+                refreshManifest(true);
+                JOptionPane.showMessageDialog(this,
+                        "WE Loader 已安装：\n" + id + "\n\n游戏目录：" + api.paths().root.getAbsolutePath()
+                                + "\n\n在版本列表选中它即可启动；模组放到 mods/ 目录。",
+                        "完成", JOptionPane.INFORMATION_MESSAGE);
+            });
+            return "WE Loader " + com.cubelauncher.core.WeLoader.VERSION + " 安装完成";
         });
     }
 
