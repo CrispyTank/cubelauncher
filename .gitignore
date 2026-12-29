@@ -1,0 +1,17 @@
+# 构建输出
+build/
+dist/
+
+# Android
+android/.gradle/
+android/app/build/
+android/local.properties
+android/build/
+*.apk
+
+# IDE / 系统
+.idea/
+*.iml
+.DS_Store
+*.log
+*.class
