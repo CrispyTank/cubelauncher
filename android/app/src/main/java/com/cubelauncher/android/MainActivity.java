@@ -493,6 +493,10 @@ public class MainActivity extends Activity {
         jre.setOnClickListener(v -> installJre());
         panel.addView(jre);
 
+        Button probe = btn("Java 运行时自检（原生 JVM）", false);
+        probe.setOnClickListener(v -> probeJvm());
+        panel.addView(probe);
+
         Button copyDir = btn("复制游戏目录路径", false);
         copyDir.setOnClickListener(v -> copy(api.settings.gameDir));
         panel.addView(copyDir);
@@ -782,6 +786,21 @@ public class MainActivity extends Activity {
 
     interface Body {
         String run(ProgressListener listener) throws Exception;
+    }
+
+    /** 自检：把下载的 Android JRE 通过 libcubejvm.so 真正拉起来，返回 java.version / os.arch / vm 名。 */
+    private void probeJvm() {
+        final File gameDir = new File(api.settings.gameDir);
+        final int heap = parseInt(memField.getText().toString(), 2048);
+        run("Java 运行时自检", l -> {
+            String r = AndroidJvm.probe(gameDir, heap);
+            ui.post(() -> new AlertDialog.Builder(this)
+                    .setTitle("JVM 自检结果")
+                    .setMessage(r + "\n\n原生库：" + (AndroidJvm.available() ? "libcubejvm.so 已加载" : AndroidJvm.loadError()))
+                    .setPositiveButton("知道了", null)
+                    .show());
+            return "JVM 自检：" + r;
+        });
     }
 
     /** 下载并解压 Pojav 的 Android JRE 17（arm64 / arm / x86 / x86_64 自动选择）。 */

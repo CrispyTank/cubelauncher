@@ -1,0 +1,8 @@
+[
+{
+  "directory": "/home/user/Doubao/chats/38462535884211714/cubelauncher/android/app/.cxx/Debug/4er6f2kj/x86_64",
+  "command": "/home/user/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=x86_64-none-linux-android21 --sysroot=/home/user/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dcubejvm_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -O2 -fPIC -Wall -fno-limit-debug-info  -fPIC -o CMakeFiles/cubejvm.dir/cubejvm.c.o -c /home/user/Doubao/chats/38462535884211714/cubelauncher/android/app/src/main/cpp/cubejvm.c",
+  "file": "/home/user/Doubao/chats/38462535884211714/cubelauncher/android/app/src/main/cpp/cubejvm.c",
+  "output": "CMakeFiles/cubejvm.dir/cubejvm.c.o"
+}
+]

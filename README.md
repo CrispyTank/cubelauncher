@@ -1,4 +1,4 @@
-# CubeLauncher · 积木启动器 1.2.0
+# CubeLauncher · 积木启动器 1.3.0
 
 一个**桌面 + 手机双端**的 Minecraft 启动器：全量版本清单、多镜像下载、Fabric 安装、Modrinth 模组下载与详情页（图标 / 画廊 / 指定版本 / 微软翻译汉化）、一键启动。
 
@@ -12,6 +12,14 @@
 
 | 文件 | 平台 | 说明 |
 | ---
+## 1.3.0 · 手机端自研运行层第 1 块：原生 JVM
+
+- 新增 `libcubejvm.so`（arm64-v8a / armeabi-v7a / x86_64）：预加载 `runtime/jre17/lib/*.so` 与 `lib/server/*.so`，`dlopen libjvm.so`，再用 `JNI_CreateJavaVM` 在应用进程里建虚拟机。
+- 建好后立刻在新 JVM 里读 `java.version / os.arch / java.vm.name`，能返回才算起来；界面入口在设置页「Java 运行时自检（原生 JVM）」，失败会指出卡在哪一步。
+- JNI 符号与 `javap -s` 描述符已核对一致；APK 内已带三个 ABI 的 `.so`。
+- **还没做**：图形层（LWJGL3 → GLES / GLFW 窗口 / 输入音频）。所以「启动游戏」目前是「检查 Java → 生成启动命令 → 提示缺图形层」，不假装成功。分层与下一步写在 `docs/手机运行层.md`。
+
+
 ## 1.2.0 · WE Loader 集成、手机版横屏与 FCL 式布局
 
 **WE Loader（同组织 CrispyTank/we_loader 的自研模组加载器）**
