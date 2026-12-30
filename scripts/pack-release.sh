@@ -62,6 +62,7 @@ sed -e "s#<fileVersion>.*</fileVersion>#<fileVersion>$VERSION.0</fileVersion>#" 
     -e "s#<outfile>.*</outfile>#<outfile>CubeLauncher.exe</outfile>#" \
     "$PACK/l4j.xml" > "$PACK/win/l4j.xml"
 ( cd "$PACK/win" && "$JDK/bin/java" -jar "$PACK/launch4j/launch4j.jar" l4j.xml >/dev/null )
+cp "$PACK/win/CubeLauncher.exe" "$OUT/"
 ls -l "$PACK/win/CubeLauncher.exe"
 
 echo "== Windows 免安装包（exe + 自带 JRE17，与 1.3.0 同布局：顶层 CubeLauncher-$VERSION/）=="
@@ -83,6 +84,7 @@ JR="$(find "$PACK/portable-jre" -maxdepth 1 -mindepth 1 -type d | head -1)"
 mv "$JR" "$STAGE/runtime"
 rm -rf "$PACK/portable-jre"
 # launch4j 在 exe 同级找 runtime/，这里 runtime 在顶层目录内，用 exe 的搜索路径兜不住时由 .bat 兜底
+rm -f "$OUT/../CubeLauncher-$VERSION-windows-x64-portable.zip"
 ( cd "$PACK/portable" && zip -q -r "$OUT/../CubeLauncher-$VERSION-windows-x64-portable.zip" "CubeLauncher-$VERSION" )
 
 echo "== Linux 自带运行时目录（复用 jpackage app-image，替换 jar）=="
