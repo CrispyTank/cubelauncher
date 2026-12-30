@@ -43,6 +43,22 @@ public final class AndroidJvm {
     /** 创建 JVM 并返回 "java.version / os.arch / java.vm.name" 探针结果。 */
     public static native String nativeProbe(String jreDir, String tmpDir, int maxHeapMb);
 
+    /**
+     * 建（或复用）用于跑图形层的 JVM：classpath 由 Java 侧算好（shim jar + 演示 jar），
+     * nativesDir 是应用自己的 nativeLibraryDir。返回 "" 表示成功。
+     */
+    public static native String nativeEnsureVm(String jreDir, String tmpDir, String classpath,
+                                               String nativesDir, int maxHeapMb, String logFile);
+
+    /** 在新 JVM 里执行 mainClass.main(args)，返回 "" 表示正常返回。 */
+    public static native String nativeRunMain(String mainClass, String[] args);
+
+    /** 从 Android Surface 拿 ANativeWindow*（已 acquire，窗口销毁时由平台层 release）。 */
+    public static native long nativeWindowFromSurface(android.view.Surface surface);
+
+    /** 还 ANativeWindow 的引用（图形层退出后调用）。 */
+    public static native void nativeWindowRelease(long handle);
+
     public static native int nativeShutdown();
 
     /**

@@ -497,13 +497,22 @@ public class MainActivity extends Activity {
         probe.setOnClickListener(v -> probeJvm());
         panel.addView(probe);
 
+        panel.addView(tv("图形层（GL4ES + 自写 GLFW/EGL 桩 + 自写 LWJGL3）", 12, MUTED, false));
+        Button gfxTest = btn("图形层自检（EGL/GLES pbuffer，不需 Surface）", false);
+        gfxTest.setOnClickListener(v -> probeGfx());
+        panel.addView(gfxTest);
+
+        Button gfxDemo = btn("图形层演示（把三角形画到本机屏幕）", true);
+        gfxDemo.setOnClickListener(v -> openGfxDemo());
+        panel.addView(gfxDemo);
+
         Button copyDir = btn("复制游戏目录路径", false);
         copyDir.setOnClickListener(v -> copy(api.settings.gameDir));
         panel.addView(copyDir);
 
-        TextView note = tv("手机版说明：Android 上运行 Minecraft 需要 Java 运行时与 LWJGL/GL4ES 等图形层，"
-                + "这些由 PojavLauncher / FCL 等运行环境提供。本启动器负责把版本文件、库、资源与模组完整下载到标准 "
-                + ".minecraft 目录，并导出可直接执行的启动参数（.sh / .json），交给运行环境执行。", 11, MUTED, false);
+        TextView note = tv("手机版说明：图形层已内置自研实现（libgl4es + libcubeglfw + libcubelwjgl + org.lwjgl.* 兼容层），"
+                + "可在「图形层演示」页实机看到渲染。完整 Minecraft 客户端还差启动参数接线与 LWJGL 符号补齐，"
+                + "这一步没做完之前，「启动游戏」只生成可直接执行的启动命令，不假装启动成功。", 11, MUTED, false);
         note.setPadding(0, dp(12), 0, 0);
         panel.addView(note);
 
@@ -801,6 +810,29 @@ public class MainActivity extends Activity {
                     .show());
             return "JVM 自检：" + r;
         });
+    }
+
+    /** 图形层自检：pbuffer 上跑 GfxDemo（清屏 + 着色器三角形 + 立即模式），把 GL 信息与像素判定原样展示。 */
+    private void probeGfx() {
+        final File gameDir = new File(api.settings.gameDir);
+        final int heap = parseInt(memField.getText().toString(), 2048);
+        run("图形层自检（EGL/GLES）", l -> {
+            GfxRuntime.Result r = GfxRuntime.runPbufferSelfTest(this, gameDir, heap);
+            ui.post(() -> new AlertDialog.Builder(this)
+                    .setTitle(r.ok ? "图形层自检：通过" : "图形层自检：失败")
+                    .setMessage((r.message + "\n\n" + r.output).trim())
+                    .setPositiveButton("知道了", null)
+                    .show());
+            return "图形层自检：" + r.message;
+        });
+    }
+
+    /** 打开图形演示页：真正的 Surface + EGL/GLES 渲染。 */
+    private void openGfxDemo() {
+        Intent it = new Intent(this, GfxDemoActivity.class);
+        it.putExtra(GfxDemoActivity.EXTRA_GAME_DIR, api.settings.gameDir);
+        it.putExtra(GfxDemoActivity.EXTRA_HEAP_MB, parseInt(memField.getText().toString(), 2048));
+        startActivity(it);
     }
 
     /** 下载并解压 Pojav 的 Android JRE 17（arm64 / arm / x86 / x86_64 自动选择）。 */

@@ -1,4 +1,4 @@
-# CubeLauncher · 积木启动器 1.3.0
+# CubeLauncher · 积木启动器 1.4.0
 
 一个**桌面 + 手机双端**的 Minecraft 启动器：全量版本清单、多镜像下载、Fabric 安装、Modrinth 模组下载与详情页（图片 / 指定版本 / 微软翻译汉化）、一键启动。
 
@@ -9,7 +9,23 @@
 ![版本与下载](images/ui-version.png)
 
 ---
-## 1.3.0 · 手机端自研运行层第 1 块：原生 JVM
+## 1.4.0 · 手机端自研运行层第 2 块：图形层（GL4ES + 自写 GLFW/EGL 桩 + 自写 LWJGL3）
+
+四个组件全部内置进 APK，三个 ABI（arm64-v8a / armeabi-v7a / x86_64）各带四个 `.so`：
+
+| 组件 | 来源 | 规模 |
+| --- | --- | --- |
+| `libgl4es.so` | 上游 GL4ES（MIT，vendored，commit `afa2a34`，未改源码） | 导出 1223 个 `gl*` 符号，47 个必经函数逐个校验 PASS |
+| `libcubeglfw.so` | 自写纯 C：窗口 / EGL 上下文 / Swap / GL 符号解析 / 输入事件队列 | 26 个 `cube_window_*` 导出符号 |
+| `libcubelwjgl.so` | 自写纯 C：LWJGL3 的 JNI 胶水 | 122 个 `Java_org_lwjgl_*` 符号，与 Java native 方法双向零缺失 |
+| `org.lwjgl.*` 兼容层 | 自写纯 Java：GLFW / GL11 / GL20 / GL30 / MemoryUtil 等 | 35 类 436 方法（389 个公开方法），逐类清单见 `docs/lwjgl-surface.md` |
+
+- **手机上看真东西**：设置页新增「图形层自检（EGL/GLES pbuffer）」与「图形层演示（把三角形画到本机屏幕）」。后者把 `SurfaceView` 的 `Surface` 经 `ANativeWindow_fromSurface` 交给平台层建 EGL 窗口，进程内 JVM 里逐帧清屏 + 着色器三角形 + 每秒 FPS。
+- **本机 host 实测通过**：真 JDK17 + Mesa EGL/GLES 3.2 + xvfb-run，清屏取色、GLSL 编译链接、VBO+VAO 三角形、`glReadPixels` 像素判定、GL4ES 立即模式通路全部 PASS；窗口桩的 26 项冒烟（事件队列 / 按键状态 / 剪贴板 / `get_proc`）也是 ALL PASS。
+- **一行 GPL 代码都没有**：PojavLauncher / PojavLib 的源码与二进制都不参与；GL4ES 是 MIT，其余三层是本仓库自写。
+- **还没做（说清楚）**：让**Minecraft 本身**在手机上渲染还差第 3 块——LWJGL 符号补齐（monitor/vidmode/GL33/MemoryStack/输入回调）、OpenAL 与 STBImage 后端、手机端 classpath 剔除官方 `lwjgl-*.jar` 换成 `lwjgl-cube.jar` 的启动接线。所以「启动游戏」仍只生成启动命令，不假装启动成功。分层、缺口与实测输出见 `docs/手机运行层.md`。
+
+
 
 - 新增 `libcubejvm.so`（arm64-v8a / armeabi-v7a / x86_64）：预加载 `runtime/jre17/lib/*.so` 与 `lib/server/*.so`，`dlopen libjvm.so`，再用 `JNI_CreateJavaVM` 在应用进程里建虚拟机。
 - 建好后立刻在新 JVM 里读 `java.version / os.arch / java.vm.name`，能返回才算起来；界面入口在设置页「Java 运行时自检（原生 JVM）」，失败会指出卡在哪一步。
@@ -192,15 +208,23 @@ Linux 单文件包实测启动（自带运行时，无需系统 Java）：
 
 ## 3. 快速开始（手机端）
 
-安装 `CubeLauncher-1.1.1-android.apk`（debug 签名，安装时需允许「未知来源」）。
+安装 `CubeLauncher-1.4.0-android.apk`（debug 签名，安装时需允许「未知来源」）。
 
-手机版提供：版本清单、下载安装、Fabric 安装、Modrinth 模组搜索、**详情弹窗**（图标 + 简介汉化 + 图片 + 指定版本下载）、启动参数导出。
+手机版提供：版本清单、下载安装、Fabric 安装、Modrinth 模组搜索、**详情弹窗**（图标 + 简介汉化 + 图片 + 指定版本下载）、Java 运行时下载/自检、**自研图形层演示与自检**、启动参数导出。
+
+图形层三步验证（1.4.0 新增）：
+
+1. 设置页「下载 / 检查 Java 17 运行时」→ 完成后点「Java 运行时自检（原生 JVM）」，能看到 `17.x / aarch64 / OpenJDK …` 才算 JVM 真的起来了；
+2. 点「图形层自检（EGL/GLES pbuffer，不需 Surface）」→ 弹窗里应是 `GFXDEMO PASS` 加上真实 `GL_VERSION / GL_RENDERER`（在 GL4ES 上会显示 `OpenGL ES 2.0 (gl4es …)` 一类）；
+3. 点「图形层演示（把三角形画到本机屏幕）」→ 全屏 Surface 上出现旋转/呼吸的彩色三角形，面板显示 FPS 与逐帧日志。
+
+任何一步失败，界面会写清卡在哪一步（拿不到 ANativeWindow / EGL 建 surface / 符号解析失败），不会假装成功。
 
 - 模组列表：单击选中并显示简介，**长按或点「详情」**打开详情弹窗；
 - 详情弹窗顶部横滑工具条：`汉化简介（微软翻译）` / `原文` / `项目网页`；
 - 版本区：游戏版本下拉 + 版本行列表（版本号 / 游戏版本 / 加载器 / 日期 / 类型），每行右侧「下载」只装这一版。
 
-**关于「启动」的边界（重要）**：Android 上运行 Minecraft 需要 Java 运行时与 LWJGL / GL4ES 等图形层，这部分由 PojavLauncher、FCL 等运行环境提供，不是普通 App 能在内部完成的。因此手机版把「完整下载 + 安装 + 参数生成」做完，并导出：
+**关于「启动」的边界（重要）**：1.4.0 起，Java 运行时（进程内 JVM）与图形层（GL4ES + 自写 GLFW/EGL 桩 + 自写 LWJGL3 兼容层）都已经是本 App 自己的实现，不再依赖 PojavLauncher / FCL 的二进制。但**让 Minecraft 本身渲染**还差第 3 块（LWJGL 符号补齐、OpenAL/STB 后端、启动接线），所以「启动游戏」目前仍然只做「完整下载 + 安装 + 参数生成」，并导出：
 
 - `launch-<版本>.sh`：可直接执行的启动脚本（`JAVA` 变量替换为运行环境的 java）
 - `launch-<版本>.json`：`command` 数组 + `gameDir`，便于注入运行环境
@@ -278,7 +302,11 @@ cubelauncher/
 │     ├─ ImageStore.java      # 图片字节缓存 + WebP→PNG 转换
 │     └─ LauncherApi.java     # 门面
 ├─ desktop/                   # Swing 界面（Theme / MainFrame / ModDetailDialog / Main）
-├─ android/                   # Android 工程（Gradle + 单 Activity + ModDetailSheet）
+├─ android/                   # Android 工程（Gradle + Activity + ModDetailSheet + GfxDemoActivity）
+│  └─ app/src/main/cpp/       #   cubejvm.c / GL4ES(vendored) / cubeglfw / cubelwjgl
+├─ lwjgl-shim/                # 自写 org.lwjgl.* 兼容层（Java），编成 assets/lwjgl-cube.jar
+├─ gfx-demo/                  # 图形层演示程序（编成 assets/gfxdemo.jar）
+├─ scripts/                   # build.sh / pack-release.sh / gen-lwjgl-surface.sh
 ├─ tools/                     # 命令行与自测工具
 ├─ dist/                      # 发布包（jar / APK / CSV / 文档）
 └─ docs/                      # 说明、安全评估、第三方声明、截图
@@ -349,7 +377,7 @@ gradle assembleDebug        # 产物 app/build/outputs/apk/debug/app-debug.apk
 
 ## 9. 已知限制
 
-1. **手机端不内置 JVM/LWJGL**：Android 上的「启动」以导出参数、对接 PojavLauncher / FCL 的方式交付（见第 3 节）。
+1. **手机端还跑不了 Minecraft 本体**：JVM 与图形层已自研内置（`libcubejvm` / `libgl4es` / `libcubeglfw` / `libcubelwjgl` + `lwjgl-shim`），并能在手机上画三角形；但 Minecraft 1.20.1 需要的 LWJGL 符号面、OpenAL 音频、STBImage 解码、输入回调与启动接线尚未补齐，故「启动游戏」仍以导出参数为准（详见 `docs/手机运行层.md`）。
 2. **仅离线登录**：用户名生成稳定 UUID，可进单人游戏与离线服务器；微软正版登录（OAuth）未实现，接口已留位。
 3. **Forge / NeoForge 一键安装未做**：它们的安装器是自带处理逻辑的 jar，需要额外适配；当前支持原版 + Fabric，模组页支持按 forge/neoforge 过滤下载（供已有整合包使用）。
 4. **汉化需要 Azure 翻译 Key**：免 Key 的 Edge 通道在部分网络（含本机）返回 404，程序会明确提示而不是假装成功。

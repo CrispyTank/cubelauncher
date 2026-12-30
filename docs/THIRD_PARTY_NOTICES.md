@@ -1,11 +1,22 @@
 # 第三方声明 / THIRD-PARTY NOTICES
 
-CubeLauncher 1.1.0
+CubeLauncher 1.4.0
 
 ## 1. 本项目代码
 
-本仓库全部源代码（`core/`、`desktop/`、`android/`、`tools/`）为原创实现，采用 **MIT License**（见 `LICENSE`）。
+本仓库全部源代码（`core/`、`desktop/`、`android/`、`tools/`、`lwjgl-shim/`、`gfx-demo/`）为原创实现，采用 **MIT License**（见 `LICENSE`）。
 运行时**没有打包任何第三方 Java 库**：JSON 解析、HTTP 下载、SHA-1 校验、ZIP/TAR 解压、启动参数构建均为手写实现。
+
+手机端图形层（1.4.0 起）同样以自研为主：
+
+| 组件 | 来源 | 许可证 |
+| --- | --- | --- |
+| `libgl4es.so`（桌面 GL → GLES 翻译） | 上游 GL4ES，vendored，未改源码（见 `android/app/src/main/cpp/GL4ES/VENDORED.md`） | **MIT**，全文见 `docs/LICENSES/GL4ES-MIT.txt` |
+| `libcubeglfw.so`（窗口 / EGL 上下文 / 输入事件队列） | 本项目自写纯 C，未使用 GLFW/GLX 上游代码 | MIT |
+| `libcubelwjgl.so`（LWJGL3 JNI 胶水） | 本项目自写纯 C | MIT |
+| `org.lwjgl.*` 兼容层（`lwjgl-shim/`） | 本项目自写纯 Java，按 LWJGL3 的公开 API 签名实现 | MIT |
+
+**没有使用任何 GPL 代码**：PojavLauncher / PojavLib 的源码与二进制都不参与构建，也不随包分发。
 
 ## 2. 商标与游戏内容
 

@@ -1,3 +1,0 @@
-/home/user/Doubao/chats/38462535884211714/cubelauncher/android/app/.cxx/Debug/4er6f2kj/armeabi-v7a/CMakeFiles/cubejvm.dir
-/home/user/Doubao/chats/38462535884211714/cubelauncher/android/app/.cxx/Debug/4er6f2kj/armeabi-v7a/CMakeFiles/edit_cache.dir
-/home/user/Doubao/chats/38462535884211714/cubelauncher/android/app/.cxx/Debug/4er6f2kj/armeabi-v7a/CMakeFiles/rebuild_cache.dir

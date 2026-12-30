@@ -15,3 +15,16 @@ android/build/
 .DS_Store
 *.log
 *.class
+
+# Android CMake 缓存（gradle 每次构建都会变）
+android/app/.cxx/
+
+# 图形层 native 构建产物（由 build_*.sh 生成）
+android/app/src/main/cpp/GL4ES/out/
+android/app/src/main/cpp/cubeglfw/build/
+android/app/src/main/cpp/cubeglfw/out/
+android/app/src/main/cpp/cubelwjgl/build/
+
+# Java 侧本地构建产物
+lwjgl-shim/build/
+gfx-demo/build/
