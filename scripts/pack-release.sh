@@ -64,14 +64,26 @@ sed -e "s#<fileVersion>.*</fileVersion>#<fileVersion>$VERSION.0</fileVersion>#" 
 ( cd "$PACK/win" && "$JDK/bin/java" -jar "$PACK/launch4j/launch4j.jar" l4j.xml >/dev/null )
 ls -l "$PACK/win/CubeLauncher.exe"
 
-echo "== Windows 免安装包（exe + 自带 JRE17）=="
+echo "== Windows 免安装包（exe + 自带 JRE17，与 1.3.0 同布局：顶层 CubeLauncher-$VERSION/）=="
 rm -rf "$PACK/portable"
-mkdir -p "$PACK/portable"
-cp "$PACK/win/CubeLauncher.exe" "$PACK/win/CubeLauncher.jar" "$PACK/win/logo.png" "$PACK/portable/"
-cp "$ROOT/docs/LICENSE" "$ROOT/docs/THIRD_PARTY_NOTICES.md" "$ROOT/docs/安全评估.md" "$ROOT/docs/手机运行层.md" "$PACK/portable/"
-unzip -q "$PACK/win-jre17.zip" -d "$PACK/portable"
-if [ -d "$PACK/portable/jre17" ]; then mv "$PACK/portable/jre17" "$PACK/portable/runtime"; fi
-( cd "$PACK/portable" && zip -q -r "$OUT/../CubeLauncher-$VERSION-windows-x64-portable.zip" . )
+STAGE="$PACK/portable/CubeLauncher-$VERSION"
+mkdir -p "$STAGE/images"
+cp "$PACK/win/CubeLauncher.exe" "$PACK/win/CubeLauncher.jar" "$PACK/portable/" 2>/dev/null || true
+rm -f "$PACK/portable/CubeLauncher.exe" "$PACK/portable/CubeLauncher.jar"
+cp "$PACK/win/CubeLauncher.exe" "$PACK/win/CubeLauncher.jar" "$STAGE/"
+cp "$ROOT/build/CubeLauncherCLI.jar" "$STAGE/"
+cp "$ROOT/docs/LICENSE" "$ROOT/docs/THIRD_PARTY_NOTICES.md" "$ROOT/docs/安全评估.md" "$ROOT/docs/手机运行层.md" "$ROOT/docs/README.md" "$STAGE/"
+cp "$ROOT/assets/logo.png" "$STAGE/"
+cp "$ROOT/assets/minecraft-versions.csv" "$STAGE/" 2>/dev/null || true
+cp "$ROOT/docs/images/"*.png "$STAGE/images/" 2>/dev/null || true
+cp "$OUT/启动.bat" "$OUT/launch.sh" "$STAGE/"
+unzip -q "$PACK/win-jre17.zip" -d "$PACK/portable-jre"
+JR="$(find "$PACK/portable-jre" -maxdepth 1 -mindepth 1 -type d | head -1)"
+[ -n "$JR" ] || { echo "win-jre17.zip 解压后没有目录"; exit 1; }
+mv "$JR" "$STAGE/runtime"
+rm -rf "$PACK/portable-jre"
+# launch4j 在 exe 同级找 runtime/，这里 runtime 在顶层目录内，用 exe 的搜索路径兜不住时由 .bat 兜底
+( cd "$PACK/portable" && zip -q -r "$OUT/../CubeLauncher-$VERSION-windows-x64-portable.zip" "CubeLauncher-$VERSION" )
 
 echo "== Linux 自带运行时目录（复用 jpackage app-image，替换 jar）=="
 if [ -d "$PACK/linux/CubeLauncher/lib/runtime" ]; then
@@ -79,25 +91,28 @@ if [ -d "$PACK/linux/CubeLauncher/lib/runtime" ]; then
   cp "$ROOT/build/CubeLauncher.jar" "$PACK/linux/CubeLauncher/lib/app/CubeLauncher.jar"
   rm -f "$PACK/linux-payload.tgz"
   ( cd "$PACK/linux" && tar czf "$PACK/linux-payload.tgz" CubeLauncher )
-  cat > "$PACK/run-header-$VERSION.sh" <<EOF
+  # 用引号 heredoc（不做变量展开）+ __VERSION__ 占位，避免多层转义把 \$ 写进脚本
+  cat > "$PACK/run-header.tpl" <<'HEADER'
 #!/bin/bash
-# CubeLauncher $VERSION — Linux x64 单文件启动包（自带 Java 17 运行时）
-# 使用：chmod +x CubeLauncher-$VERSION-linux-x64.run && ./CubeLauncher-$VERSION-linux-x64.run
-# 首次运行解压到 \\\${CUBELAUNCHER_HOME:-\\\$HOME/.local/share/CubeLauncher-$VERSION}，之后直接启动。
+# CubeLauncher __VERSION__ — Linux x64 单文件启动包（自带 Java 17 运行时）
+# 使用：chmod +x CubeLauncher-__VERSION__-linux-x64.run && ./CubeLauncher-__VERSION__-linux-x64.run
+# 首次运行解压到 ${CUBELAUNCHER_HOME:-$HOME/.local/share/CubeLauncher-__VERSION__}，之后直接启动；
+# 删除该目录即可彻底卸载。
 set -e
-SELF=\$(readlink -f "\\\$0")
-DEST="\\\${CUBELAUNCHER_HOME:-\\\$HOME/.local/share/CubeLauncher-$VERSION}"
-BIN="\\\$DEST/CubeLauncher/bin/CubeLauncher"
-if [ ! -x "\\\$BIN" ]; then
-  echo "首次运行：解压到 \\\$DEST ..."
-  mkdir -p "\\\$DEST"
-  LINE=\$(awk '/^__PAYLOAD_BELOW__\$/ {print NR + 1; exit}' "\\\$SELF")
-  tail -n +"\\\$LINE" "\\\$SELF" | tar xz -C "\\\$DEST"
-  chmod +x "\\\$BIN" 2>/dev/null || true
+SELF=$(readlink -f "$0")
+DEST="${CUBELAUNCHER_HOME:-$HOME/.local/share/CubeLauncher-__VERSION__}"
+BIN="$DEST/CubeLauncher/bin/CubeLauncher"
+if [ ! -x "$BIN" ]; then
+  echo "首次运行：解压到 $DEST ..."
+  mkdir -p "$DEST"
+  LINE=$(awk '/^__PAYLOAD_BELOW__$/ {print NR + 1; exit}' "$SELF")
+  tail -n +"$LINE" "$SELF" | tar xz -C "$DEST"
+  chmod +x "$BIN" 2>/dev/null || true
 fi
-exec "\\\$BIN" "\\\$@"
+exec "$BIN" "$@"
 __PAYLOAD_BELOW__
-EOF
+HEADER
+  sed "s/__VERSION__/$VERSION/g" "$PACK/run-header.tpl" > "$PACK/run-header-$VERSION.sh"
   cat "$PACK/run-header-$VERSION.sh" "$PACK/linux-payload.tgz" > "$OUT/../CubeLauncher-$VERSION-linux-x64.run"
   cp "$PACK/linux-payload.tgz" "$OUT/../CubeLauncher-$VERSION-linux-x64.tar.gz"
   chmod +x "$OUT/../CubeLauncher-$VERSION-linux-x64.run"
